@@ -148,6 +148,8 @@ input,select{width:100%;background:var(--bg);border:1px solid var(--line);color:
 
 <script>
 var API='https://superagent-c4c9cb88.base44.app/functions/tradeApi';
+var OPT='https://superagent-c4c9cb88.base44.app/functions/tradeOptions';
+async function ocall(b){var r=await fetch(OPT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
 var PASS=''; try{PASS=sessionStorage.getItem('to_pass')||''}catch(e){}
 var S=null, ACTIVE={}, SIGS={};
 function $(i){return document.getElementById(i)}
@@ -248,7 +250,7 @@ async function refresh(){
 }
 
 function renderRisk(s){
-  var rows=[['Capital deployed a day',s.caps.deploy_pct+'% of equity, hard capped at '+money(s.caps.daily_deploy_cap)],['Stop loss',s.caps.stop_pct+'% on every position'],['Take profit','Trailing, starts at '+s.caps.target_low+'% and rides to '+s.caps.target_high+'%'],['RSI guard','Longs under '+s.caps.rsi_high+', shorts over '+s.caps.rsi_low],['Daily loss cap',money(s.caps.daily_loss_cap)+', then trading stops for the day'],['Max trades per day',s.caps.max_trades],['Max open positions',s.caps.max_open],['Trading windows','9:35 to 11:00 and 2:30 to 3:35 New York'],['Every entry','Bracket order: stop and target attach at the same moment'],['Account','Cash account, so no pattern day trader limit']];
+  var rows=[['Capital deployed a day',s.caps.deploy_pct+'% of equity, hard capped at '+money(s.caps.daily_deploy_cap)],['Stop loss',s.caps.stop_pct+'% on every position'],['Take profit','Trailing, starts at '+s.caps.target_low+'% and rides to '+s.caps.target_high+'%'],['RSI guard','Longs under '+s.caps.rsi_high+', shorts over '+s.caps.rsi_low],['Daily loss cap',money(s.caps.daily_loss_cap)+', then trading stops for the day'],['Max trades per day',s.caps.max_trades],['Max open positions',s.caps.max_open],['Trading windows','9:35 to 11:00 and 2:30 to 3:35 New York'],['Every entry','Bracket order: stop and target attach at the same moment'],['Account','Options only: SPY and QQQ contracts, long calls and puts'],['Protection','The watchdog checks every 5 minutes: 20% stop, trailing exit, flatten by 3:55']];
   $('rules').innerHTML=rows.map(function(r){return '<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><span class="k">'+r[0]+'</span><span style="text-align:right;font-size:12px">'+r[1]+'</span></div>'}).join('');
 }
 
@@ -265,12 +267,34 @@ async function loadTrades(){
 }
 
 $('scan').onclick=async function(){
-  $('omsg').textContent='Scout is scanning...';
-  var cfg=await call({action:'config'}); var syms=(cfg.config&&cfg.config.symbols||'SPY,QQQ').split(',').map(function(s){return s.trim()}).filter(Boolean);
-  SIGS={};var out='';var n=0;
-  for(var i=0;i<syms.length;i++){var r=await call({action:'signal',symbol:syms[i]});n++;if(r.ok){SIGS[syms[i]]=r;out+='<div class="sig '+r.bias+'"><b>'+r.symbol+'</b> '+r.bias.toUpperCase()+' · last '+r.last+' · VWAP '+r.vwap+' · RSI '+r.rsi+'<br>'+r.reason+(r.bias!=='flat'?'<div class="row"><button class="btn go" data-t="'+r.symbol+'">Approve and trade</button></div>':'')+'</div>'}}
-  SIGS.__n=n;$('sigs').innerHTML=out||'<div class="sig">No data returned. Connect the broker in Setup.</div>';$('omsg').textContent='Scan done.';
-  document.querySelectorAll('[data-t]').forEach(function(b){b.onclick=async function(){var s=SIGS[b.dataset.t];var r=await call({action:'execute',symbol:s.symbol,side:s.bias,entry:s.entry,stop:s.stop,target:s.target,reason:s.reason,agent:'chief'});$('omsg').textContent=r.ok?'Order sent: '+r.qty+' '+s.symbol+', risk '+money(r.risk):(r.blocked?r.blocked.join(' '):(r.error||'Rejected'));refresh();loadTrades()}});
+  $('omsg').textContent='Scout is reading the tape...';
+  var r=await ocall({action:'signal'});
+  var list=(r.signals||[]);
+  var out='';
+  list.forEach(function(sg){
+    if(!sg.ok){out+='<div class="sig">'+(sg.symbol||'')+' '+sg.error+'</div>';return}
+    out+='<div class="sig '+sg.bias+'"><b>'+sg.symbol+'</b> '+sg.bias.toUpperCase()+' · last '+sg.last+' · VWAP '+sg.vwap+' · EMA9 '+sg.ema9+' · EMA21 '+sg.ema21+' · RSI '+sg.rsi+'<br>'+sg.why;
+    if(sg.bias!=='flat'){out+='<div class="row"><button class="btn go" data-chain="'+sg.symbol+'">Find the contract</button></div>'}
+    out+='</div>';
+  });
+  $('sigs').innerHTML=out||'<div class="sig">No signals returned.</div>';
+  $('omsg').textContent='Window '+(r.in_window?'open':'closed')+' at '+r.clock+' New York.';
+  document.querySelectorAll('[data-chain]').forEach(function(b){b.onclick=async function(){
+    $('omsg').textContent='Pricing the nearest contract...';
+    var c=await ocall({action:'chain',symbol:b.dataset.chain});
+    if(!c.contract){$('omsg').textContent=c.note||c.error||'No contract.';return}
+    var k=c.contract;
+    var box=document.createElement('div');
+    box.className='sig '+c.bias;
+    box.innerHTML='<b>'+k.symbol+'</b> · strike '+k.strike+' · '+k.bid+' / '+k.ask+' · mid '+k.mid+' · spread '+k.spread_pct+'% · open interest '+k.oi+'<br>One contract costs $'+Math.round(k.mid*100)+'. Stop at -20% is $'+Math.round(k.mid*100*0.8)+', first target +25% is $'+Math.round(k.mid*100*1.25)+', trail cap +65% is $'+Math.round(k.mid*100*1.65)+'.<div class="row"><button class="btn go" data-buy="'+k.symbol+'">Approve and buy</button></div>';
+    $('sigs').appendChild(box);
+    box.querySelector('[data-buy]').onclick=async function(){
+      $('omsg').textContent='Sending the order...';
+      var res=await ocall({action:'buy',symbol:c.symbol,contract:k.symbol,passcode:PASS,reason:c.signal.why});
+      $('omsg').textContent=res.ok?('Bought '+res.qty+' '+res.contract+' at '+res.limit+'. Stop '+res.stop+', target '+res.target):(res.blocked?res.blocked.join(' '):(res.error||'Rejected'));
+      refresh();
+    };
+  }});
   refresh();
 };
 
