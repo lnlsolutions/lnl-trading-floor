@@ -128,7 +128,13 @@ input,select{width:100%;background:var(--bg);border:1px solid var(--line);color:
     <label>Alpaca API key</label><input id="ak" placeholder="PK..." autocomplete="off"/>
     <label>Alpaca secret</label><input id="as" type="password" placeholder="secret" autocomplete="off"/>
     <label>Mode</label><select id="md"><option value="paper">Paper (no real money)</option><option value="live">Live (real money)</option></select>
-    <label>Risk per trade (% of equity)</label><input id="rp" inputmode="decimal"/>
+    <label>Capital deployed per day (% of equity)</label><input id="dp" inputmode="decimal"/>
+    <label>Hard cap on deployment a day ($)</label><input id="dc" inputmode="decimal"/>
+    <label>Stop loss (%)</label><input id="sp" inputmode="decimal"/>
+    <label>Take profit low (%)</label><input id="tl" inputmode="decimal"/>
+    <label>Take profit high (%)</label><input id="th" inputmode="decimal"/>
+    <label>RSI high</label><input id="rh" inputmode="numeric"/>
+    <label>RSI low</label><input id="rl" inputmode="numeric"/>
     <label>Daily loss cap ($)</label><input id="dl" inputmode="decimal"/>
     <label>Max trades per day</label><input id="mt" inputmode="numeric"/>
     <label>Watchlist</label><input id="sy"/>
@@ -165,12 +171,12 @@ document.querySelectorAll('#nav button').forEach(function(b){b.onclick=function(
 };});
 
 var AGENTS=[
- {id:'chief',name:'Chief of Staff',icon:'🧭',color:'#b39cff',job:'Reviews every proposal, asks your OK when needed'},
- {id:'scout',name:'Scout',icon:'🔭',color:'#4c9dff',job:'Scans the watchlist for clean setups'},
- {id:'risk',name:'Risk Officer',icon:'🛡️',color:'#ffc53d',job:'Sizes the trade and enforces the caps'},
- {id:'exec',name:'Execution',icon:'⚡',color:'#38ff8e',job:'Sends the bracket order to the broker'},
- {id:'night',name:'Nightwatch',icon:'🌙',color:'#7d9a8a',job:'Watches positions, flattens at the close'},
- {id:'journal',name:'Journal',icon:'📓',color:'#ff7a2f',job:'Logs every decision and grades the day'}
+ {id:'chief',name:'Chief of Staff',icon:'🧭',color:'#b39cff',job:'Owns the day: reads Scout, sends the pick to Risk, and asks you before anything unusual. Nothing reaches the broker without this desk.'},
+ {id:'scout',name:'Scout',icon:'🔭',color:'#4c9dff',job:'Watches SPY and QQQ on 3-minute bars only. Needs price outside the opening range, on the right side of VWAP, EMA9 aligned with EMA21, and RSI under 70 for a long or over 30 for a short. Fires only in the 9:35-11:00 and 2:30-3:35 windows.'},
+ {id:'risk',name:'Risk Officer',icon:'🛡️',color:'#ffc53d',job:'Sizes to 40% of equity a day, hard capped at $1,000. Attaches the 20% stop. Blocks the day at the $200 loss cap, after 3 trades, or when one position is already open.'},
+ {id:'exec',name:'Execution',icon:'⚡',color:'#38ff8e',job:'Sends one bracket order: market entry, 20% stop, take profit from 25% up to 65%. No naked entries, ever.'},
+ {id:'night',name:'Nightwatch',icon:'🌙',color:'#7d9a8a',job:'Watches the open position, trails the take profit from 25% toward 65%, and flattens before the close so nothing carries overnight in a cash account.'},
+ {id:'journal',name:'Journal',icon:'📓',color:'#ff7a2f',job:'Logs every signal, block and fill, then grades the day: win rate, average win against average loss, and whether the 40% deployment was respected.'}
 ];
 
 function agentState(a){
@@ -242,7 +248,7 @@ async function refresh(){
 }
 
 function renderRisk(s){
-  var rows=[['Risk per trade',s.caps.risk_pct+'% of equity'],['Daily loss cap',money(s.caps.daily_loss_cap)+', then trading stops for the day'],['Max trades per day',s.caps.max_trades],['Max open positions',s.caps.max_open],['Trading windows','9:35 to 11:00 and 2:30 to 3:35 New York'],['Every entry','Bracket order: stop and target attach at the same moment'],['Account','Cash account, so no pattern day trader limit']];
+  var rows=[['Capital deployed a day',s.caps.deploy_pct+'% of equity, hard capped at '+money(s.caps.daily_deploy_cap)],['Stop loss',s.caps.stop_pct+'% on every position'],['Take profit','Trailing, starts at '+s.caps.target_low+'% and rides to '+s.caps.target_high+'%'],['RSI guard','Longs under '+s.caps.rsi_high+', shorts over '+s.caps.rsi_low],['Daily loss cap',money(s.caps.daily_loss_cap)+', then trading stops for the day'],['Max trades per day',s.caps.max_trades],['Max open positions',s.caps.max_open],['Trading windows','9:35 to 11:00 and 2:30 to 3:35 New York'],['Every entry','Bracket order: stop and target attach at the same moment'],['Account','Cash account, so no pattern day trader limit']];
   $('rules').innerHTML=rows.map(function(r){return '<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><span class="k">'+r[0]+'</span><span style="text-align:right;font-size:12px">'+r[1]+'</span></div>'}).join('');
 }
 
@@ -270,9 +276,9 @@ $('scan').onclick=async function(){
 
 $('kill').onclick=async function(){var on=!(S&&S.kill_switch);await call({action:'kill',on:on});refresh()};
 
-async function loadCfg(){var c=await call({action:'config'});if(!c.ok)return;var x=c.config;$('md').value=x.mode;$('rp').value=x.risk_pct;$('dl').value=x.daily_loss_cap;$('mt').value=x.max_trades;$('sy').value=x.symbols;$('pc').value=PASS;$('smsg').textContent=x.has_keys?'Broker keys are saved.':'No broker keys yet.'}
+async function loadCfg(){var c=await call({action:'config'});if(!c.ok)return;var x=c.config;var set=function(i,v){var e=$(i);if(e)e.value=(v==null?'':v)};set('md',x.mode);set('dp',x.deploy_pct);set('dc',x.daily_deploy_cap);set('sp',x.stop_pct);set('tl',x.target_low);set('th',x.target_high);set('rh',x.rsi_high);set('rl',x.rsi_low);set('dl',x.daily_loss_cap);set('mt',x.max_trades);set('sy',x.symbols);set('pc',PASS);$('smsg').textContent=x.has_keys?'Broker keys are saved.':'No broker keys yet.'}
 $('save').onclick=async function(){
-  var b={action:'config',save:true,passcode:$('pc').value||PASS,mode:$('md').value,risk_pct:Number($('rp').value),daily_loss_cap:Number($('dl').value),max_trades:Number($('mt').value),symbols:$('sy').value};
+  var num=function(i){var e=$(i);return e&&e.value!==''?Number(e.value):undefined};var b={action:'config',save:true,passcode:$('pc').value||PASS,mode:$('md').value,deploy_pct:num('dp'),daily_deploy_cap:num('dc'),stop_pct:num('sp'),target_low:num('tl'),target_high:num('th'),rsi_high:num('rh'),rsi_low:num('rl'),daily_loss_cap:num('dl'),max_trades:num('mt'),symbols:$('sy').value};
   if($('ak').value)b.alpaca_key=$('ak').value.trim(); if($('as').value)b.alpaca_secret=$('as').value.trim();
   var r=await call(b);$('smsg').textContent=r.ok?'Saved.':(r.error||'Could not save');if(r.ok){$('ak').value='';$('as').value='';refresh()}
 };
