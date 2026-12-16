@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>LNL Trading Office</title>
+<style>
+:root{--bg:#07090d;--panel:#0d1117;--panel2:#121821;--line:rgba(120,255,170,.16);--ink:#e8fff0;--mut:#7d9a8a;--g:#38ff8e;--r:#ff4d5e;--y:#ffc53d;--b:#4c9dff;--p:#b39cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+input,select,button{font:inherit;font-size:16px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 14px 40px}
+header{position:sticky;top:0;z-index:20;background:rgba(7,9,13,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;max-width:1100px;margin:0 auto}
+.brand{font-weight:800;letter-spacing:.16em;font-size:13px;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:2px;background:var(--g);box-shadow:0 0 12px var(--g)}
+.chip{font-size:11px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut);min-height:30px;display:inline-flex;align-items:center;gap:6px}
+.chip.live{color:#fff;background:var(--r);border-color:var(--r)}
+.chip.paper{color:var(--y);border-color:rgba(255,197,61,.4)}
+.chip.win{color:var(--g);border-color:rgba(56,255,142,.4)}
+.chip.off{color:var(--mut)}
+nav{display:flex;gap:6px;padding:8px 14px;overflow-x:auto;max-width:1100px;margin:0 auto}
+nav button{flex:0 0 auto;background:transparent;border:1px solid var(--line);color:var(--mut);padding:10px 14px;border-radius:10px;min-height:44px;cursor:pointer}
+nav button.on{color:var(--g);border-color:var(--g);background:rgba(56,255,142,.07)}
+h1{font-size:18px;margin:18px 0 4px}
+.sub{color:var(--mut);font-size:12px;margin:0 0 14px}
+.grid{display:grid;gap:10px}
+.g4{grid-template-columns:repeat(2,1fr)}
+@media(min-width:760px){.g4{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.k{font-size:10px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
+.v{font-size:24px;font-weight:800;margin-top:4px}
+.pos{color:var(--g)}.neg{color:var(--r)}
+.office{position:relative;background:linear-gradient(#0a0f14,#080b10);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.office canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+.roster{display:grid;gap:8px;margin-top:10px}
+@media(min-width:760px){.roster{grid-template-columns:repeat(2,1fr)}}
+.agent{display:flex;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.av{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font-size:20px;flex:0 0 auto}
+.agent b{font-size:14px}
+.agent .st{font-size:11px;color:var(--mut);margin-top:2px}
+.badge{margin-left:auto;font-size:10px;padding:4px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.badge.working{color:var(--g);border-color:rgba(56,255,142,.5)}
+.badge.idle{color:var(--mut)}
+.badge.needs{color:#111;background:var(--y);border-color:var(--y);font-weight:800}
+.badge.blocked{color:#fff;background:var(--r);border-color:var(--r)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-size:10px;letter-spacing:.12em;text-transform:uppercase}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);padding:12px 16px;border-radius:10px;min-height:44px;cursor:pointer;font-weight:700}
+.btn.go{background:var(--g);color:#04120a;border-color:var(--g)}
+.btn.stop{background:var(--r);color:#fff;border-color:var(--r)}
+label{display:block;font-size:10px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin:12px 0 6px}
+input,select{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:12px;min-height:44px}
+.hide{display:none}
+.msg{font-size:12px;color:var(--mut);margin-top:10px;min-height:18px}
+.sig{border-left:3px solid var(--line);padding:10px 12px;margin-top:8px;background:var(--panel2);border-radius:0 10px 10px 0;font-size:12px}
+.sig.long{border-color:var(--g)}.sig.short{border-color:var(--r)}
+.gate{position:fixed;inset:0;background:var(--bg);z-index:50;display:grid;place-items:center;padding:20px}
+.gate .box{width:100%;max-width:340px}
+</style></head><body>
+
+<div class="gate" id="gate"><div class="box card">
+  <div class="brand"><span class="dot"></span>LNL TRADING OFFICE</div>
+  <p class="sub" style="margin-top:12px">Passcode to enter the office.</p>
+  <input id="pass" type="password" placeholder="Passcode" autocomplete="current-password"/>
+  <div class="row"><button class="btn go" id="enter" style="width:100%">Enter</button></div>
+  <div class="msg" id="gmsg"></div>
+</div></div>
+
+<header>
+  <div class="bar">
+    <div class="brand"><span class="dot"></span>TRADING OFFICE</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <span class="chip" id="cMode">PAPER</span>
+      <span class="chip off" id="cWin">window closed</span>
+      <span class="chip" id="cClock">--:-- ET</span>
+    </div>
+  </div>
+  <nav id="nav">
+    <button data-v="office" class="on">Office</button>
+    <button data-v="trades">Trades</button>
+    <button data-v="risk">Risk</button>
+    <button data-v="setup">Setup</button>
+  </nav>
+</header>
+
+<div class="wrap">
+
+<section id="v-office">
+  <h1>The office</h1>
+  <p class="sub">Every agent at its desk. Watch who is working, who is waiting, and who needs you.</p>
+  <div class="grid g4">
+    <div class="card"><div class="k">Equity</div><div class="v" id="sEq">--</div></div>
+    <div class="card"><div class="k">Today</div><div class="v" id="sPnl">--</div></div>
+    <div class="card"><div class="k">Trades</div><div class="v" id="sTr">--</div></div>
+    <div class="card"><div class="k">Loss cap left</div><div class="v" id="sCap">--</div></div>
+  </div>
+  <div class="office" style="margin-top:12px"><canvas id="cv" width="640" height="360"></canvas></div>
+  <div class="roster" id="roster"></div>
+  <div class="row">
+    <button class="btn go" id="scan">Scan the watchlist</button>
+    <button class="btn stop" id="kill">Kill switch</button>
+  </div>
+  <div id="sigs"></div>
+  <div class="msg" id="omsg"></div>
+</section>
+
+<section id="v-trades" class="hide">
+  <h1>Trades</h1>
+  <p class="sub">Every order with the reason it was taken. The journal is how we find the edge.</p>
+  <div class="card" style="padding:6px 10px"><table><thead><tr><th>Time</th><th>Sym</th><th>Side</th><th>Qty</th><th>Risk</th><th>P&amp;L</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <h1 style="margin-top:18px">Open positions</h1>
+  <div class="card" style="padding:6px 10px"><table><thead><tr><th>Sym</th><th>Qty</th><th>Avg</th><th>P&amp;L</th><th></th></tr></thead><tbody id="pb"></tbody></table></div>
+</section>
+
+<section id="v-risk" class="hide">
+  <h1>Risk rules</h1>
+  <p class="sub">These are enforced on the server. No agent, and not you, can send an order that breaks them while they are on.</p>
+  <div class="card" id="rules"></div>
+</section>
+
+<section id="v-setup" class="hide">
+  <h1>Setup</h1>
+  <p class="sub">Connect the broker, set the limits, flip to live when ready.</p>
+  <div class="card">
+    <label>Alpaca API key</label><input id="ak" placeholder="PK..." autocomplete="off"/>
+    <label>Alpaca secret</label><input id="as" type="password" placeholder="secret" autocomplete="off"/>
+    <label>Mode</label><select id="md"><option value="paper">Paper (no real money)</option><option value="live">Live (real money)</option></select>
+    <label>Risk per trade (% of equity)</label><input id="rp" inputmode="decimal"/>
+    <label>Daily loss cap ($)</label><input id="dl" inputmode="decimal"/>
+    <label>Max trades per day</label><input id="mt" inputmode="numeric"/>
+    <label>Watchlist</label><input id="sy"/>
+    <label>Passcode</label><input id="pc" type="password"/>
+    <div class="row"><button class="btn go" id="save">Save</button></div>
+    <div class="msg" id="smsg"></div>
+  </div>
+</section>
+
+</div>
+
+<script>
+var API='https://superagent-c4c9cb88.base44.app/functions/tradeApi';
+var PASS=''; try{PASS=sessionStorage.getItem('to_pass')||''}catch(e){}
+var S=null, ACTIVE={}, SIGS={};
+function $(i){return document.getElementById(i)}
+async function call(b){var r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return r.json()}
+function money(n){if(n==null||isNaN(n))return '--';return (n<0?'-$':'$')+Math.abs(n).toFixed(2)}
+
+$('enter').onclick=async function(){
+  var p=$('pass').value; if(!p)return;
+  var c=await call({action:'config',save:true,passcode:p});
+  if(c.ok){PASS=p;try{sessionStorage.setItem('to_pass',p)}catch(e){}$('gate').classList.add('hide');boot()}
+  else $('gmsg').textContent='Wrong passcode.';
+};
+$('pass').addEventListener('keydown',function(e){if(e.key==='Enter')$('enter').click()});
+if(PASS){call({action:'config',save:true,passcode:PASS}).then(function(c){if(c.ok){$('gate').classList.add('hide');boot()}})}
+
+document.querySelectorAll('#nav button').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('#nav button').forEach(function(x){x.classList.toggle('on',x===b)});
+  ['office','trades','risk','setup'].forEach(function(v){$('v-'+v).classList.toggle('hide',v!==b.dataset.v)});
+  if(b.dataset.v==='trades')loadTrades();
+  if(b.dataset.v==='setup')loadCfg();
+};});
+
+var AGENTS=[
+ {id:'chief',name:'Chief of Staff',icon:'🧭',color:'#b39cff',job:'Reviews every proposal, asks your OK when needed'},
+ {id:'scout',name:'Scout',icon:'🔭',color:'#4c9dff',job:'Scans the watchlist for clean setups'},
+ {id:'risk',name:'Risk Officer',icon:'🛡️',color:'#ffc53d',job:'Sizes the trade and enforces the caps'},
+ {id:'exec',name:'Execution',icon:'⚡',color:'#38ff8e',job:'Sends the bracket order to the broker'},
+ {id:'night',name:'Nightwatch',icon:'🌙',color:'#7d9a8a',job:'Watches positions, flattens at the close'},
+ {id:'journal',name:'Journal',icon:'📓',color:'#ff7a2f',job:'Logs every decision and grades the day'}
+];
+
+function agentState(a){
+  if(!S)return {s:'idle',t:'Waiting for the market'};
+  var open=(S.positions||[]).length;
+  var capHit=S.today && S.today.pnl<=-Math.abs(S.caps.daily_loss_cap);
+  if(S.kill_switch)return {s:'blocked',t:'Kill switch is on'};
+  if(a.id==='scout')return S.in_window?{s:'working',t:'Scanning '+((SIGS.__n)||0)+' symbols'}:{s:'idle',t:'Window closed'};
+  if(a.id==='risk')return capHit?{s:'blocked',t:'Daily loss cap reached'}:{s:'working',t:'Caps: '+S.caps.risk_pct+'% risk, '+money(S.caps.daily_loss_cap)+' daily'};
+  if(a.id==='exec')return !S.account||S.account.error?{s:'blocked',t:'Broker not connected'}:{s:open?'working':'idle',t:open?open+' position open':'Standing by'};
+  if(a.id==='night')return open?{s:'working',t:'Watching '+open+' open'}:{s:'idle',t:'Nothing to watch'};
+  if(a.id==='journal')return {s:'working',t:(S.today?S.today.trades:0)+' trades logged today'};
+  if(a.id==='chief'){var need=Object.keys(SIGS).filter(function(k){return k!=='__n'&&SIGS[k].bias!=='flat'}).length;return need?{s:'needs',t:need+' setup(s) need your OK'}:{s:'idle',t:'No decisions waiting'}}
+  return {s:'idle',t:''};
+}
+
+function drawOffice(){
+  var cv=$('cv'),x=cv.getContext('2d');
+  x.clearRect(0,0,640,360);
+  x.fillStyle='#0a0f14';x.fillRect(0,0,640,360);
+  x.strokeStyle='rgba(56,255,142,.12)';x.lineWidth=1;
+  for(var i=0;i<=640;i+=32){x.beginPath();x.moveTo(i,0);x.lineTo(i,360);x.stroke()}
+  for(var j=0;j<=360;j+=32){x.beginPath();x.moveTo(0,j);x.lineTo(640,j);x.stroke()}
+  x.strokeStyle='rgba(56,255,142,.4)';x.lineWidth=3;x.strokeRect(10,10,620,340);
+  x.fillStyle='rgba(125,154,138,.5)';x.font='11px monospace';x.fillText('TRADING FLOOR',20,28);
+  var desks=[[60,70],[250,70],[440,70],[60,210],[250,210],[440,210]];
+  var t=Date.now()/400;
+  AGENTS.forEach(function(a,i){
+    var d=desks[i],st=agentState(a),bx=d[0],by=d[1];
+    x.fillStyle='#121821';x.fillRect(bx,by,140,64);
+    x.strokeStyle=a.color;x.lineWidth=2;x.strokeRect(bx,by,140,64);
+    var glow=st.s==='working'?0.35+0.25*Math.sin(t+i):st.s==='needs'?0.5+0.4*Math.sin(t*2):0.1;
+    x.fillStyle=a.color;x.globalAlpha=glow;x.fillRect(bx+8,by+8,52,28);x.globalAlpha=1;
+    x.fillStyle='#04120a';x.fillRect(bx+10,by+10,48,24);
+    x.fillStyle=a.color;
+    for(var k=0;k<4;k++){var w=st.s==='working'?8+((Math.sin(t*1.3+i+k)+1)*14):6;x.fillRect(bx+13,by+13+k*5,Math.min(w,42),2)}
+    var bob=st.s==='working'?Math.sin(t*2+i)*2:0;
+    var px=bx+92,py=by+16+bob;
+    x.fillStyle=a.color;x.fillRect(px,py,16,16);
+    x.fillStyle='#04120a';x.fillRect(px+3,py+5,3,3);x.fillRect(px+10,py+5,3,3);
+    x.fillStyle=a.color;x.fillRect(px+2,py+18,12,14);
+    if(st.s==='needs'){x.fillStyle='#ffc53d';x.font='bold 18px monospace';x.fillText('!',px+20,py+6)}
+    if(st.s==='blocked'){x.fillStyle='#ff4d5e';x.font='bold 16px monospace';x.fillText('X',px+20,py+8)}
+    x.fillStyle='#e8fff0';x.font='bold 11px monospace';x.fillText(a.name.toUpperCase(),bx,by+84);
+    x.fillStyle=st.s==='blocked'?'#ff4d5e':st.s==='needs'?'#ffc53d':st.s==='working'?'#38ff8e':'#7d9a8a';
+    x.font='10px monospace';x.fillText(st.s.toUpperCase(),bx,by+98);
+  });
+  requestAnimationFrame(function(){setTimeout(drawOffice,90)});
+}
+
+function renderRoster(){
+  $('roster').innerHTML=AGENTS.map(function(a){var st=agentState(a);
+    return '<div class="agent"><div class="av" style="background:'+a.color+'22;border:1px solid '+a.color+'66">'+a.icon+'</div><div><b>'+a.name+'</b><div class="st">'+(st.t||a.job)+'</div></div><span class="badge '+st.s+'">'+(st.s==='needs'?'NEEDS YOU':st.s.toUpperCase())+'</span></div>'}).join('');
+}
+
+async function refresh(){
+  var s=await call({action:'status'}); if(!s.ok)return; S=s;
+  var m=$('cMode'); m.textContent=s.mode==='live'?'LIVE':'PAPER'; m.className='chip '+(s.mode==='live'?'live':'paper');
+  var w=$('cWin'); w.textContent=s.in_window?'window open':'window closed'; w.className='chip '+(s.in_window?'win':'off');
+  $('cClock').textContent=s.clock+' ET';
+  $('sEq').textContent=s.account&&!s.account.error?money(s.account.equity):'not connected';
+  var p=s.today?s.today.pnl:0; $('sPnl').textContent=money(p); $('sPnl').className='v '+(p>=0?'pos':'neg');
+  $('sTr').textContent=(s.today?s.today.trades:0)+' / '+s.caps.max_trades;
+  var left=s.caps.daily_loss_cap+(s.today?Math.min(0,s.today.pnl):0); $('sCap').textContent=money(Math.max(0,left));
+  $('kill').textContent=s.kill_switch?'Resume trading':'Kill switch';
+  renderRoster();
+  renderRisk(s);
+  renderPositions(s);
+}
+
+function renderRisk(s){
+  var rows=[['Risk per trade',s.caps.risk_pct+'% of equity'],['Daily loss cap',money(s.caps.daily_loss_cap)+', then trading stops for the day'],['Max trades per day',s.caps.max_trades],['Max open positions',s.caps.max_open],['Trading windows','9:35 to 11:00 and 2:30 to 3:35 New York'],['Every entry','Bracket order: stop and target attach at the same moment'],['Account','Cash account, so no pattern day trader limit']];
+  $('rules').innerHTML=rows.map(function(r){return '<div style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)"><span class="k">'+r[0]+'</span><span style="text-align:right;font-size:12px">'+r[1]+'</span></div>'}).join('');
+}
+
+function renderPositions(s){
+  var p=s.positions||[];
+  $('pb').innerHTML=p.length?p.map(function(x){return '<tr><td>'+x.symbol+'</td><td>'+x.qty+'</td><td>'+x.avg.toFixed(2)+'</td><td class="'+(x.pnl>=0?'pos':'neg')+'">'+money(x.pnl)+'</td><td><button class="btn" data-c="'+x.symbol+'" style="min-height:36px;padding:6px 10px">Close</button></td></tr>'}).join(''):'<tr><td colspan="5" style="color:var(--mut)">No open positions.</td></tr>';
+  document.querySelectorAll('[data-c]').forEach(function(b){b.onclick=async function(){var r=await call({action:'close',symbol:b.dataset.c});$('omsg').textContent=r.ok?'Closed '+r.closed:(r.error||'Could not close');refresh();loadTrades()}});
+}
+
+async function loadTrades(){
+  var j=await call({action:'journal'});
+  var t=(j.trades||[]);
+  $('tb').innerHTML=t.length?t.map(function(x){var d=x.opened_at?new Date(x.opened_at):null;return '<tr><td>'+(d?d.toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'')+'</td><td>'+x.symbol+'</td><td>'+(x.side==='buy'?'Long':'Short')+'</td><td>'+x.qty+'</td><td>'+money(x.risk_usd)+'</td><td class="'+((x.pnl||0)>=0?'pos':'neg')+'">'+(x.status==='open'?'open':money(x.pnl||0))+'</td></tr>'}).join(''):'<tr><td colspan="6" style="color:var(--mut)">No trades yet. The journal fills as the agents work.</td></tr>';
+}
+
+$('scan').onclick=async function(){
+  $('omsg').textContent='Scout is scanning...';
+  var cfg=await call({action:'config'}); var syms=(cfg.config&&cfg.config.symbols||'SPY,QQQ').split(',').map(function(s){return s.trim()}).filter(Boolean);
+  SIGS={};var out='';var n=0;
+  for(var i=0;i<syms.length;i++){var r=await call({action:'signal',symbol:syms[i]});n++;if(r.ok){SIGS[syms[i]]=r;out+='<div class="sig '+r.bias+'"><b>'+r.symbol+'</b> '+r.bias.toUpperCase()+' · last '+r.last+' · VWAP '+r.vwap+' · RSI '+r.rsi+'<br>'+r.reason+(r.bias!=='flat'?'<div class="row"><button class="btn go" data-t="'+r.symbol+'">Approve and trade</button></div>':'')+'</div>'}}
+  SIGS.__n=n;$('sigs').innerHTML=out||'<div class="sig">No data returned. Connect the broker in Setup.</div>';$('omsg').textContent='Scan done.';
+  document.querySelectorAll('[data-t]').forEach(function(b){b.onclick=async function(){var s=SIGS[b.dataset.t];var r=await call({action:'execute',symbol:s.symbol,side:s.bias,entry:s.entry,stop:s.stop,target:s.target,reason:s.reason,agent:'chief'});$('omsg').textContent=r.ok?'Order sent: '+r.qty+' '+s.symbol+', risk '+money(r.risk):(r.blocked?r.blocked.join(' '):(r.error||'Rejected'));refresh();loadTrades()}});
+  refresh();
+};
+
+$('kill').onclick=async function(){var on=!(S&&S.kill_switch);await call({action:'kill',on:on});refresh()};
+
+async function loadCfg(){var c=await call({action:'config'});if(!c.ok)return;var x=c.config;$('md').value=x.mode;$('rp').value=x.risk_pct;$('dl').value=x.daily_loss_cap;$('mt').value=x.max_trades;$('sy').value=x.symbols;$('pc').value=PASS;$('smsg').textContent=x.has_keys?'Broker keys are saved.':'No broker keys yet.'}
+$('save').onclick=async function(){
+  var b={action:'config',save:true,passcode:$('pc').value||PASS,mode:$('md').value,risk_pct:Number($('rp').value),daily_loss_cap:Number($('dl').value),max_trades:Number($('mt').value),symbols:$('sy').value};
+  if($('ak').value)b.alpaca_key=$('ak').value.trim(); if($('as').value)b.alpaca_secret=$('as').value.trim();
+  var r=await call(b);$('smsg').textContent=r.ok?'Saved.':(r.error||'Could not save');if(r.ok){$('ak').value='';$('as').value='';refresh()}
+};
+
+function boot(){refresh();drawOffice();setInterval(refresh,15000)}
+</script>
+</body></html>
