@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>LNL Trading Office</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#141b24; --line:#22303d; --ink:#e9f3ee; --dim:#8ba3b0;
+    --green:#38ff8e; --red:#ff4d5e; --gold:#ffc53d; --blue:#4c9dff; --violet:#b39cff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    overscroll-behavior-y:contain}
+  .wrap{max-width:1180px;margin:0 auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(145deg,#ff7a2f,#ffc53d);
+    display:grid;place-items:center;font-weight:900;color:#0d1117;font-size:15px}
+  h1{font-size:16px;margin:0;letter-spacing:.4px}
+  .sub{font-size:11px;color:var(--dim);letter-spacing:.3px}
+  .spacer{flex:1}
+  .pill{font-size:10px;letter-spacing:1px;padding:5px 9px;border-radius:999px;border:1px solid var(--line);
+    color:var(--dim);text-transform:uppercase;white-space:nowrap}
+  .pill.on{color:#0d1117;background:var(--green);border-color:var(--green);font-weight:800}
+  .pill.live{color:#fff;background:var(--red);border-color:var(--red);font-weight:800}
+
+  .hud{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;margin-bottom:12px}
+  @media(max-width:720px){.hud{grid-template-columns:1fr 1fr}.hud .big{grid-column:1/-1}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .lbl{font-size:10px;letter-spacing:1.2px;color:var(--dim);text-transform:uppercase;margin-bottom:5px}
+  .big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums;
+    transition:color .3s}
+  .big.up{color:var(--green)} .big.down{color:var(--red)}
+  .mid{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums}
+  .note{font-size:11px;color:var(--dim);margin-top:5px}
+  .bar{height:7px;border-radius:99px;background:#1d2733;overflow:hidden;margin-top:9px}
+  .bar > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#38ff8e,#ffc53d);
+    transition:width .8s cubic-bezier(.2,.8,.2,1)}
+
+  .stage{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);
+    background:#0a0e13;box-shadow:0 20px 50px -30px #000 inset}
+  canvas{display:block;width:100%;height:auto;touch-action:pan-y}
+  .tag{position:absolute;left:12px;top:10px;font-size:10px;letter-spacing:1.6px;color:#7f97a4;text-transform:uppercase}
+  .ticker{position:absolute;right:12px;top:10px;font-size:11px;color:#9fb6c2;font-variant-numeric:tabular-nums}
+
+  .roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;margin-top:12px}
+  .ag{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:10px 11px}
+  .dot{width:9px;height:9px;border-radius:99px;margin-top:5px;flex:0 0 auto}
+  .ag b{font-size:12px;display:block;margin-bottom:2px}
+  .ag span{font-size:11px;color:var(--dim);line-height:1.35}
+  .foot{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--dim)}
+  .foot a{color:var(--blue);text-decoration:none}
+  .flash{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;
+    background:radial-gradient(circle at 50% 40%,rgba(56,255,142,.22),transparent 60%)}
+  .flash.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="flash" id="flash"></div>
+<div class="wrap">
+  <header>
+    <div class="logo">LNL</div>
+    <div>
+      <h1>Trading Office</h1>
+      <div class="sub" id="clock">opening the floor</div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="mode">PAPER</span>
+    <span class="pill" id="win">window</span>
+  </header>
+
+  <div class="hud">
+    <div class="card big">
+      <div class="lbl">Desk value</div>
+      <div class="big" id="equity">$10,000.00</div>
+      <div class="note" id="equityNote">base $10,000 · target $13,000</div>
+      <div class="bar"><i id="prog"></i></div>
+    </div>
+    <div class="card">
+      <div class="lbl">To goal</div>
+      <div class="mid" id="togo">$3,000.00</div>
+      <div class="note" id="pct">0% of the way</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Open / booked</div>
+      <div class="mid" id="open">0 open</div>
+      <div class="note" id="booked">$0.00 booked today</div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="cv" width="1180" height="640"></canvas>
+    <div class="tag">live floor</div>
+    <div class="ticker" id="ticker"></div>
+  </div>
+
+  <div class="roster" id="roster"></div>
+  <div class="foot">
+    <span>Bots only ever size off the $10,000 base, ceiling $15,000.</span>
+    <a href="./index.html">Full dashboard</a>
+  </div>
+</div>
+
+<script>
+var GOALFN='https://superagent-c4c9cb88.base44.app/functions/tradeGoal';
+var OPT='https://superagent-c4c9cb88.base44.app/functions/tradeOptions';
+var $=function(i){return document.getElementById(i)};
+
+/* ---------- agents ---------- */
+var CREW=[
+  {id:'chief', name:'Chief of Staff', color:'#b39cff', desk:[0], job:'Runs the floor and signs off on every ticket.'},
+  {id:'scout', name:'Scout',          color:'#4c9dff', desk:[1], job:'Reads 1 to 3 minute bars on SPY and QQQ.'},
+  {id:'risk',  name:'Risk Officer',   color:'#ffc53d', desk:[2], job:'Checks size, stop and the daily cap.'},
+  {id:'exec',  name:'Execution',      color:'#38ff8e', desk:[3], job:'Carries the ticket to the trade desk.'},
+  {id:'night', name:'Nightwatch',     color:'#7fb2a4', desk:[4], job:'Watches open trades and trails the profit.'},
+  {id:'journal',name:'Journal',       color:'#ff7a2f', desk:[5], job:'Writes down every fill and grades the day.'}
+];
+
+/* room in canvas units */
+var W=1180,H=640;
+var DESKS=[[90,330],[330,330],[570,330],[810,330],[1050,330],[210,470]];
+var TRADE=[590,140];      /* trade desk */
+var CHAIR_Y=-64;
+
+var agents=CREW.map(function(c,i){
+  var d=DESKS[c.desk[0]];
+  return {
+    id:c.id,name:c.name,color:c.color,job:c.job,
+    hx:d[0],hy:d[1],           /* home desk */
+    x:d[0],y:d[1],
+    tx:d[0],ty:d[1],
+    state:'work',              /* work | walk | run | handoff | celebrate */
+    phase:Math.random()*6.28,
+    speed:1,
+    bubble:null,
+    bubbleUntil:0,
+    carry:false
+  };
+});
+
+/* ---------- live state ---------- */
+var STATE={base:10000,goal:13000,virtual:10000,realized:0,unrealized:0,
+  trades:0,open:[],sizing:{per_trade:4000,daily_cap:10000}};
+var shown=10000, target=10000;
+var lastSymbol=null, firstLoad=true;
+var lastTick=0;
+var pending=null;             /* {symbol,qty,pnl} being carried to the desk */
+var confetti=[];
+
+function money(n){
+  if(n==null||isNaN(n))return '--';
+  var s=n<0?'-':'';
+  var a=Math.abs(n);
+  return s+'$'+a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+function say(a,text,ms){
+  a.bubble=text; a.bubbleUntil=Date.now()+(ms||4200);
+}
+
+async function post(url,body){
+  try{
+    var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+    return await r.json();
+  }catch(e){return {ok:false,error:String(e)}}
+}
+
+async function poll(){
+  var g=await post(GOALFN,{});
+  if(g && g.ok){
+    STATE.base=g.base||10000;
+    STATE.goal=g.goal||13000;
+    STATE.virtual=g.virtual_equity||STATE.base;
+    STATE.realized=g.realized||0;
+    STATE.unrealized=g.unrealized||0;
+    STATE.trades=g.trades||0;
+    STATE.open=g.positions||[];
+    STATE.sizing=g.sizing||STATE.sizing;
+    target=STATE.virtual;
+    paintHUD();
+    detectTrade();
+  }
+  var s=await post(OPT,{action:'positions'});
+  if(s && s.ok){
+    STATE.open=s.positions||[];
+    paintHUD();
+  }
+  var sc=await post(OPT,{action:'scalp'});
+  if(sc && sc.ok){
+    var w=$('win');
+    w.textContent=sc.in_window?'window open':'window closed';
+    w.className='pill '+(sc.in_window?'on':'');
+    $('clock').textContent='New York '+sc.clock+(sc.in_window?' · first hour live':' · outside the hour');
+  }
+}
+
+function detectTrade(){
+  var sym=STATE.open.length?STATE.open[0].symbol:null;
+  if(firstLoad){lastSymbol=sym;firstLoad=false;return}
+  if(sym && sym!==lastSymbol){
+    /* a new ticket just landed: Execution carries it to the trade desk */
+    lastSymbol=sym;
+    var p=STATE.open[0];
+    var exec=byId('exec'), risk=byId('risk'), chief=byId('chief');
+    exec.carry=true;
+    say(exec,'Ticket: '+short(sym)+' ×'+p.qty,6000);
+    runTo(exec,TRADE[0]-70,TRADE[1]+70);
+    setTimeout(function(){say(risk,'Size ok, stop on.',5000)},1400);
+    setTimeout(function(){
+      if(exec.state!=='handoff')return;
+      exec.carry=false;
+      say(chief,'Booked. Watch it.',5000);
+      exec.state='celebrate';
+      burst(TRADE[0],TRADE[1]+30,exec.color,14);
+      setTimeout(function(){walkHome(exec)},1800);
+      setTimeout(function(){walkHome(chief)},2600);
+    },3600);
+    setTimeout(function(){walkHome(risk)},3000);
+  } else {
+    lastSymbol=sym;
+  }
+}
+
+function byId(id){for(var i=0;i<agents.length;i++)if(agents[i].id===id)return agents[i];return agents[0]}
+function short(sym){
+  var m=/^([A-Z]+)\d{6}([CP])(\d{8})$/.exec(sym);
+  if(!m)return sym.slice(0,12);
+  return m[1]+' '+Number(m[3])/1000+m[2];
+}
+
+function walkHome(a){a.state='walk';a.speed=1;a.tx=a.hx;a.ty=a.hy}
+function runTo(a,x,y){a.state='run';a.speed=2.6;a.tx=x;a.ty=y}
+
+function paintHUD(){
+  $('togo').textContent=money(Math.max(0,STATE.goal-STATE.virtual));
+  var span=STATE.goal-STATE.base;
+  var pct=span>0?Math.max(0,Math.min(100,((STATE.virtual-STATE.base)/span)*100)):0;
+  $('pct').textContent=pct.toFixed(1)+'% of the way';
+  $('prog').style.width=pct.toFixed(1)+'%';
+  $('open').textContent=STATE.open.length+' open';
+  $('booked').textContent=money(STATE.realized)+' booked today';
+  var t=[];
+  if(STATE.open.length){
+    STATE.open.forEach(function(p){
+      t.push(short(p.symbol)+' '+p.qty+' '+(p.pnl>=0?'+':'')+money(p.pnl));
+    });
+  } else t.push('flat');
+  $('ticker').textContent=t.join('   ·   ');
+  $('mode').textContent='PAPER';
+  $('mode').className='pill';
+}
+
+/* ---------- drawing ---------- */
+var cv=$('cv'), ctx=cv.getContext('2d');
+
+function rr(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+
+function drawRoom(t){
+  /* floor */
+  var g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#141d26');g.addColorStop(1,'#0b1016');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+  /* back wall */
+  ctx.fillStyle='#101923';ctx.fillRect(0,0,W,190);
+  ctx.fillStyle='rgba(56,255,142,.06)';ctx.fillRect(0,186,W,4);
+
+  /* wall windows */
+  for(var i=0;i<5;i++){
+    var x=60+i*230;
+    ctx.fillStyle='#0d1620';rr(x,40,150,96,8);ctx.fill();
+    ctx.strokeStyle='rgba(76,157,255,.22)';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='rgba(76,157,255,.10)';
+    for(var k=0;k<4;k++){ctx.fillRect(x+10,50+k*22,130,12)}
+  }
+
+  /* rug */
+  ctx.save();
+  ctx.globalAlpha=.5;
+  ctx.fillStyle='#1a2733';
+  rr(430,400,340,150,26);ctx.fill();
+  ctx.strokeStyle='rgba(255,197,61,.16)';ctx.lineWidth=3;ctx.stroke();
+  ctx.restore();
+
+  /* plants */
+  [[40,300],[1120,300],[40,560],[1120,560]].forEach(function(p){
+    ctx.fillStyle='#1d2b22';ctx.fillRect(p[0]-9,p[1],18,22);
+    ctx.fillStyle='#2f6b46';
+    for(var k=0;k<5;k++){
+      var ang=-1.57+(k-2)*0.42;
+      ctx.beginPath();
+      ctx.ellipse(p[0]+Math.cos(ang)*14,p[1]-14+Math.sin(ang)*10,9,16,ang,0,6.3);
+      ctx.fill();
+    }
+  });
+}
+
+function drawDesk(d,i,t){
+  var x=d[0],y=d[1];
+  /* shadow */
+  ctx.fillStyle='rgba(0,0,0,.35)';rr(x-56,y-6,120,26,12);ctx.fill();
+  /* desk top */
+  ctx.fillStyle='#1b2836';rr(x-58,y-46,116,44,8);ctx.fill();
+  ctx.strokeStyle='#2b3d4e';ctx.lineWidth=2;ctx.stroke();
+  /* monitor */
+  ctx.fillStyle='#0e1620';rr(x-30,y-86,60,38,5);ctx.fill();
+  ctx.strokeStyle='#33475a';ctx.lineWidth=2;ctx.stroke();
+  var a=agents[i];
+  var busy=a.state==='work';
+  var glow=busy?.55+.25*Math.sin(t*3+i):.12;
+  ctx.fillStyle=a.color;ctx.globalAlpha=glow;
+  ctx.fillRect(x-26,y-82,52,30);
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#0a1119';ctx.fillRect(x-24,y-80,48,26);
+  if(busy){
+    ctx.fillStyle=a.color;
+    for(var k=0;k<4;k++){
+      var w=6+((Math.sin(t*2.2+i+k*0.7)+1)*11);
+      ctx.globalAlpha=.85;
+      ctx.fillRect(x-20,y-76+k*6,Math.min(w,40),2);
+    }
+    ctx.globalAlpha=1;
+  }
+  /* keyboard */
+  ctx.fillStyle='#22303d';rr(x-22,y-26,44,10,3);ctx.fill();
+  /* name plate */
+  ctx.fillStyle='rgba(139,163,176,.75)';ctx.font='600 10px -apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText(a.name.toUpperCase(),x,y+14);
+  ctx.textAlign='left';
+}
+
+function drawTradeDesk(t){
+  var x=TRADE[0],y=TRADE[1];
+  ctx.fillStyle='rgba(0,0,0,.4)';rr(x-150,y+4,300,34,16);ctx.fill();
+  ctx.fillStyle='#20303f';rr(x-150,y-34,300,44,10);ctx.fill();
+  ctx.strokeStyle='rgba(255,197,61,.55)';ctx.lineWidth=2;ctx.stroke();
+
+  /* sign */
+  ctx.fillStyle='#0e1620';rr(x-96,y-96,192,44,8);ctx.fill();
+  ctx.strokeStyle='rgba(255,197,61,.5)';ctx.stroke();
+  ctx.fillStyle='#ffc53d';ctx.font='800 15px -apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.textAlign='center';ctx.fillText('TRADE DESK',x,y-67);ctx.textAlign='left';
+
+  /* big screen showing live value */
+  var glow=.35+.2*Math.sin(t*2);
+  ctx.globalAlpha=glow;ctx.fillStyle='#38ff8e';rr(x-72,y-52,144,22,5);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle='#08130d';rr(x-70,y-50,140,18,4);ctx.fill();
+  ctx.fillStyle='#38ff8e';ctx.font='700 12px ui-monospace,Menlo,monospace';
+  ctx.textAlign='center';
+  ctx.fillText(money(shown),x,y-36);
+  ctx.textAlign='left';
+}
+
+function drawAgent(a,t){
+  var x=a.x,y=a.y;
+  var moving=(a.state==='walk'||a.state==='run');
+  var bob=moving?Math.abs(Math.sin(a.phase))*4:Math.sin(t*1.6+a.phase)*1.2;
+
+  /* shadow */
+  ctx.fillStyle='rgba(0,0,0,.35)';
+  ctx.beginPath();ctx.ellipse(x,y+2,15,6,0,0,6.3);ctx.fill();
+
+  /* legs */
+  var swing=moving?Math.sin(a.phase)*7:0;
+  ctx.strokeStyle='#25333f';ctx.lineWidth=6;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x-5,y-16);ctx.lineTo(x-5+swing,y-1);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+5,y-16);ctx.lineTo(x+5-swing,y-1);ctx.stroke();
+
+  /* body */
+  ctx.fillStyle=a.color;
+  rr(x-11,y-40-bob,22,26,7);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.18)';
+  rr(x-11,y-40-bob,22,8,6);ctx.fill();
+
+  /* head */
+  ctx.fillStyle='#f0d3b8';
+  ctx.beginPath();ctx.arc(x,y-50-bob,11,0,6.3);ctx.fill();
+  /* hair */
+  ctx.fillStyle=a.color;
+  ctx.beginPath();ctx.arc(x,y-53-bob,11,Math.PI,0);ctx.fill();
+  /* eyes */
+  ctx.fillStyle='#101a22';
+  var blink=(Math.sin(t*1.7+a.phase*3)>0.985)?1:3;
+  ctx.fillRect(x-5,y-52-bob,2.5,blink);ctx.fillRect(x+3,y-52-bob,2.5,blink);
+
+  /* arms */
+  var aswing=moving?Math.sin(a.phase+3.14)*6:0;
+  ctx.strokeStyle=a.color;ctx.lineWidth=5;
+  ctx.beginPath();ctx.moveTo(x-11,y-36-bob);ctx.lineTo(x-16,y-24-bob+aswing);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+11,y-36-bob);ctx.lineTo(x+16,y-24-bob-aswing);ctx.stroke();
+
+  /* folder when carrying */
+  if(a.carry){
+    ctx.fillStyle='#ffc53d';
+    rr(x+12,y-34-bob,14,10,2);ctx.fill();
+    ctx.strokeStyle='#8a6512';ctx.lineWidth=1;ctx.stroke();
+  }
+
+  /* bubble */
+  if(a.bubble && Date.now()<a.bubbleUntil){
+    ctx.font='600 12px -apple-system,Segoe UI,Roboto,sans-serif';
+    var tw=ctx.measureText(a.bubble).width;
+    var bw=Math.min(tw+20,260);
+    var bx=Math.max(8,Math.min(W-bw-8,x-bw/2));
+    var by=y-92-bob;
+    ctx.fillStyle='rgba(255,255,255,.95)';rr(bx,by,bw,26,8);ctx.fill();
+    ctx.beginPath();ctx.moveTo(x-6,by+26);ctx.lineTo(x+6,by+26);ctx.lineTo(x,by+34);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#101a22';ctx.textAlign='center';
+    ctx.fillText(a.bubble,bx+bw/2,by+17);
+    ctx.textAlign='left';
+  }
+}
+
+function burst(x,y,color,n){
+  for(var i=0;i<n;i++){
+    confetti.push({x:x,y:y,vx:(Math.random()-0.5)*6,vy:-2-Math.random()*4,life:1,color:color});
+  }
+}
+
+function drawConfetti(){
+  for(var i=confetti.length-1;i>=0;i--){
+    var c=confetti[i];
+    c.x+=c.vx;c.y+=c.vy;c.vy+=0.16;c.life-=0.014;
+    if(c.life<=0){confetti.splice(i,1);continue}
+    ctx.globalAlpha=Math.max(0,c.life);
+    ctx.fillStyle=c.color;ctx.fillRect(c.x,c.y,4,4);
+    ctx.globalAlpha=1;
+  }
+}
+
+/* floating money numbers */
+var floats=[];
+function addFloat(txt,color,x,y){floats.push({txt:txt,color:color,x:x,y:y,life:1})}
+function drawFloats(){
+  for(var i=floats.length-1;i>=0;i--){
+    var f=floats[i];
+    f.y-=0.8;f.life-=0.008;
+    if(f.life<=0){floats.splice(i,1);continue}
+    ctx.globalAlpha=Math.max(0,f.life);
+    ctx.fillStyle=f.color;ctx.font='800 16px -apple-system,Segoe UI,Roboto,sans-serif';
+    ctx.textAlign='center';ctx.fillText(f.txt,f.x,f.y);ctx.textAlign='left';
+    ctx.globalAlpha=1;
+  }
+}
+
+/* ---------- movement ---------- */
+function step(dt){
+  agents.forEach(function(a){
+    if(a.state==='handoff')return;
+    var dx=a.tx-a.x, dy=a.ty-a.y;
+    var dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<3){
+      if(a.state==='run'||a.state==='walk'){
+        if(Math.abs(a.x-TRADE[0])<160 && a.y<TRADE[1]+120){
+          a.state='handoff';
+          setTimeout(function(){ if(a.state==='handoff'){a.state='work';a.tx=a.hx;a.ty=a.hy} },5200);
+        } else {
+          a.state='work';
+        }
+      }
+      return;
+    }
+    var v=a.speed*2.6;
+    a.x+=(dx/dist)*v; a.y+=(dy/dist)*v;
+    a.phase+=a.speed*0.22;
+  });
+}
+
+function draw(t){
+  drawRoom(t);
+  /* desks behind agents */
+  agents.forEach(function(a,i){
+    var d=[a.hx,a.hy];
+    drawDesk(d,i,t);
+  });
+  drawTradeDesk(t);
+
+  /* sort by y so front agents overlap correctly */
+  var order=agents.slice().sort(function(a,b){return a.y-b.y});
+  order.forEach(function(a){drawAgent(a,t)});
+
+  drawConfetti();
+  drawFloats();
+
+  /* floating live value in the corner of the room */
+  ctx.fillStyle='rgba(10,16,22,.75)';
+  rr(16,H-70,208,54,12);ctx.fill();
+  ctx.strokeStyle='rgba(56,255,142,.25)';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.fillStyle='#8ba3b0';ctx.font='600 9px -apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText('DESK VALUE',28,H-52);
+  var up=shown>=STATE.base;
+  ctx.fillStyle=up?'#38ff8e':'#ff4d5e';
+  ctx.font='800 22px -apple-system,Segoe UI,Roboto,sans-serif';
+  ctx.fillText(money(shown),28,H-27);
+}
+
+var lastFrame=0;
+function loop(ts){
+  var dt=Math.min(40,ts-lastFrame||16); lastFrame=ts;
+  var t=ts/1000;
+  step(dt);
+
+  /* ease the money counter */
+  var diff=target-shown;
+  if(Math.abs(diff)<0.01) shown=target;
+  else shown+=diff*0.06;
+
+  draw(t);
+  requestAnimationFrame(loop);
+}
+
+/* money tick feedback */
+setInterval(function(){
+  var el=$('equity');
+  el.textContent=money(shown);
+  el.className='big '+(shown>=STATE.base?'up':'down');
+  if(Math.abs(shown-STATE.virtual)>1 && Math.random()<0.25){
+    var d=STATE.virtual-shown;
+    addFloat((d>0?'+':'')+money(d),d>0?'#38ff8e':'#ff4d5e',TRADE[0],TRADE[1]-40);
+  }
+},700);
+
+/* celebrate a new high */
+var highSeen=0;
+setInterval(function(){
+  if(STATE.virtual>highSeen+0.5){
+    if(highSeen>0 && STATE.virtual>STATE.base){
+      burst(TRADE[0],TRADE[1],'#ffc53d',22);
+      var f=$('flash');f.classList.add('on');setTimeout(function(){f.classList.remove('on')},240);
+      say(byId('journal'),'New high: '+money(STATE.virtual),4200);
+    }
+    highSeen=STATE.virtual;
+  }
+},2500);
+
+function roster(){
+  $('roster').innerHTML=agents.map(function(a){
+    var txt=a.job;
+    if(a.state==='run'||a.state==='handoff')txt='Carrying a ticket to the trade desk.';
+    return '<div class="ag"><span class="dot" style="background:'+a.color+'"></span><div><b>'+a.name+'</b><span>'+txt+'</span></div></div>';
+  }).join('');
+}
+
+/* boot */
+paintHUD();
+roster();
+poll();
+setInterval(poll,12000);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
