@@ -67,7 +67,6 @@
       <div class="sub" id="clock">opening the floor</div>
     </div>
     <div class="spacer"></div>
-    <span class="pill" id="mode">PAPER</span>
     <span class="pill" id="win">window</span>
   </header>
 
@@ -75,7 +74,7 @@
     <div class="card big">
       <div class="lbl">Desk value</div>
       <div class="big" id="equity">$10,000.00</div>
-      <div class="note" id="equityNote">base $10,000 · target $13,000</div>
+      <div class="note" id="equityNote">base $10,000 · target $16,000</div>
       <div class="bar"><i id="prog"></i></div>
     </div>
     <div class="card">
@@ -141,7 +140,7 @@ var agents=CREW.map(function(c,i){
 });
 
 /* ---------- live state ---------- */
-var STATE={base:10000,goal:13000,virtual:10000,realized:0,unrealized:0,
+var STATE={base:10000,goal:16000,virtual:10000,realized:0,unrealized:0,
   trades:0,open:[],sizing:{per_trade:4000,daily_cap:10000}};
 var shown=10000, target=10000;
 var lastSymbol=null, firstLoad=true;
@@ -171,7 +170,7 @@ async function poll(){
   var g=await post(GOALFN,{});
   if(g && g.ok){
     STATE.base=g.base||10000;
-    STATE.goal=g.goal||13000;
+    STATE.goal=g.goal||16000;
     STATE.virtual=g.virtual_equity||STATE.base;
     STATE.realized=g.realized||0;
     STATE.unrealized=g.unrealized||0;
@@ -248,8 +247,6 @@ function paintHUD(){
     });
   } else t.push('flat');
   $('ticker').textContent=t.join('   ·   ');
-  $('mode').textContent='PAPER';
-  $('mode').className='pill';
 }
 
 /* ---------- drawing ---------- */
